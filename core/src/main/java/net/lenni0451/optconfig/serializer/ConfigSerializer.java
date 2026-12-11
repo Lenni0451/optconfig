@@ -29,8 +29,8 @@ public class ConfigSerializer {
 
     public static <C> ConfigDiff deserializeSection(final ConfigLoader<C> configLoader, @Nullable final C configInstance, final SectionIndex sectionIndex, @Nullable final Object sectionInstance, final Map<String, Object> values, final boolean reload, ConfigDiff configDiff) {
         if (sectionIndex instanceof ConfigIndex) {
-            configDiff = ConfigDiff.diff(sectionIndex, values);
-            runMigration(configLoader, (ConfigIndex) sectionIndex, values);
+            boolean migrated = runMigration(configLoader, (ConfigIndex) sectionIndex, values);
+            configDiff = ConfigDiff.diff(sectionIndex, values, migrated);
         }
 
         for (ConfigOption option : sectionIndex.getOptions()) {
@@ -81,7 +81,7 @@ public class ConfigSerializer {
         }
     }
 
-    private static void runMigration(final ConfigLoader<?> configLoader, final ConfigIndex configIndex, final Map<String, Object> values) {
+    private static boolean runMigration(final ConfigLoader<?> configLoader, final ConfigIndex configIndex, final Map<String, Object> values) {
         int latestVersion = configIndex.getVersion();
         int currentVersion = (int) values.getOrDefault(OptConfig.CONFIG_VERSION_OPTION, OptConfig.DEFAULT_VERSION);
         if (currentVersion > latestVersion) {
@@ -91,7 +91,9 @@ public class ConfigSerializer {
         } else if (currentVersion < latestVersion) {
             ConfigIndex.Migrator migrator = configIndex.searchMigrator(configLoader, currentVersion, latestVersion);
             migrator.instance().migrate(currentVersion, values);
+            return true;
         }
+        return false;
     }
 
     public static <C> MappingNode serializeSection(final ConfigLoader<C> configLoader, final Map<ConfigOption, Object> defaultValues, @Nullable final C configInstance, final SectionIndex sectionIndex, @Nullable final Object sectionInstance) {

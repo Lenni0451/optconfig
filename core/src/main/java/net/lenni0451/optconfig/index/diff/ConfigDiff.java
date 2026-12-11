@@ -10,8 +10,8 @@ import java.util.*;
 @ApiStatus.Internal
 public class ConfigDiff {
 
-    public static ConfigDiff diff(final SectionIndex sectionIndex, final Map<String, Object> values) {
-        ConfigDiff configDiff = new ConfigDiff();
+    public static ConfigDiff diff(final SectionIndex sectionIndex, final Map<String, Object> values, final boolean migrated) {
+        ConfigDiff configDiff = new ConfigDiff(migrated);
         Set<String> missedKeys = new HashSet<>(values.keySet());
         for (ConfigOption option : sectionIndex.getOptions()) {
             if (!missedKeys.remove(option.getName())) {
@@ -27,7 +27,7 @@ public class ConfigDiff {
                 Object value = values.get(option.getName());
                 if (!(value instanceof Map)) continue; //If a subsection is not a map, let the deserializer deal with it
                 Map<String, Object> subSectionValues = (Map<String, Object>) value;
-                ConfigDiff subSectionDiff = ConfigDiff.diff(sectionIndex.getSubSections().get(option), subSectionValues);
+                ConfigDiff subSectionDiff = ConfigDiff.diff(sectionIndex.getSubSections().get(option), subSectionValues, false);
                 configDiff.subSections.put(option.getName(), subSectionDiff);
             }
         }
@@ -37,16 +37,22 @@ public class ConfigDiff {
     }
 
 
+    private final boolean migrated;
     private final List<String> addedKeys;
     private final List<String> removedKeys;
     private final List<String> invalidKeys; //Used by the deserializer if an option has an invalid value
     private final Map<String, ConfigDiff> subSections;
 
-    private ConfigDiff() {
+    private ConfigDiff(final boolean migrated) {
+        this.migrated = migrated;
         this.addedKeys = new ArrayList<>();
         this.removedKeys = new ArrayList<>();
         this.invalidKeys = new ArrayList<>();
         this.subSections = new HashMap<>();
+    }
+
+    public boolean isMigrated() {
+        return this.migrated;
     }
 
     public List<String> getAddedKeys() {
@@ -66,7 +72,7 @@ public class ConfigDiff {
     }
 
     public boolean isEmpty() {
-        return this.addedKeys.isEmpty() && this.removedKeys.isEmpty() && this.invalidKeys.isEmpty() && this.subSections.values().stream().allMatch(ConfigDiff::isEmpty);
+        return !this.migrated && this.addedKeys.isEmpty() && this.removedKeys.isEmpty() && this.invalidKeys.isEmpty() && this.subSections.values().stream().allMatch(ConfigDiff::isEmpty);
     }
 
 }

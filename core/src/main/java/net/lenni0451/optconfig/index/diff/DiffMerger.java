@@ -23,6 +23,12 @@ public class DiffMerger {
         //Load the config as Nodes and apply the differences to keep comments and formatting
         MappingNode serializedNode = ConfigSerializer.serializeSection(configLoader, defaultValues, instance, sectionIndex, instance); //Used for copying over nodes
         MappingNode readNode = (MappingNode) configLoader.getYaml().compose(new InputStreamReader(new ByteArrayInputStream(fileContent)));
+        if (configDiff.isMigrated()) {
+            //The config was migrated, so the old node structure may no longer match the diff
+            //Copy over comments to the serialized node instead of patching the old node
+            if (readNode != null) YamlUtils.copyComments(readNode, serializedNode);
+            return serializedNode;
+        }
         doMerge(configLoader.getConfigOptions(), configDiff, readNode, serializedNode);
         return readNode;
     }
